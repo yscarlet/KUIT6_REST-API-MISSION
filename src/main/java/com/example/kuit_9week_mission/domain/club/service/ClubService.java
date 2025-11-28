@@ -1,8 +1,18 @@
 package com.example.kuit_9week_mission.domain.club.service;
 
+import com.example.kuit_9week_mission.domain.club.dto.request.ClubListRequest;
+import com.example.kuit_9week_mission.domain.club.dto.request.UpdateClubRequest;
+import com.example.kuit_9week_mission.domain.club.dto.response.ClubListResponse;
+import com.example.kuit_9week_mission.domain.club.dto.response.ClubResponse;
+import com.example.kuit_9week_mission.domain.club.model.Club;
 import com.example.kuit_9week_mission.domain.club.repository.ClubRepository;
+import com.example.kuit_9week_mission.global.common.exception.CustomException;
+import com.example.kuit_9week_mission.global.common.response.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -31,8 +41,41 @@ public class ClubService {
      *   "timestamp": "2025-10-24T00:37:07.469931"
      * }
      */
+    public ClubListResponse<ClubResponse> getClubList(ClubListRequest request){
+        long cursor = request.cursor();
+        List<Club> clubs = clubRepository.findClubs(cursor, 5, request.status());
+        boolean hasNext = clubs.size() > 5;
+
+        if(hasNext) {
+            clubs = clubs.subList(0, 5);
+        }
+
+        long lastId = clubs.isEmpty() ? cursor : clubs.get(clubs.size() - 1).clubId();
+
+        List<ClubResponse> data = clubs.stream()
+                .map(ClubResponse::from)
+                .toList();
+
+        return new ClubListResponse<>(data, lastId, hasNext);
+    }
 
     // TODO 2: 동아리 정보 수정 기능 구현(토큰 불필요) - PUT
+    @Transactional
+    public void updateClub(Long clubId, UpdateClubRequest request) {
+        // 존재 검증
+        clubRepository.findById(clubId)
+                .orElseThrow(() -> new CustomException(ErrorCode.CLUB_NOT_FOUND));
+
+        clubRepository.update(clubId, request.name(), request.description());
+    }
 
     // TODO 3: 동아리 삭제 기능 구현(토큰 불필요) - DELETE
+    @Transactional
+    public void deleteClub(Long clubId) {
+        // 존재 검증
+        clubRepository.findById(clubId)
+                .orElseThrow(() -> new CustomException(ErrorCode.CLUB_NOT_FOUND));
+
+        clubRepository.delete(clubId);
+    }
 }
